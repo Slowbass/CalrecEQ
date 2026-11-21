@@ -13,11 +13,11 @@ jobs:
     name: Faust → C++
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Cache du compilateur Faust
         id: cache-faust
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/faust
           key: faust-${{ env.FAUST_COMMIT }}
@@ -38,7 +38,7 @@ jobs:
       - name: Génération du C++
         run: scripts/generate.sh ~/faust/bin/faust ~/faust/libraries
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: cpp-genere
           path: generated/
@@ -48,9 +48,9 @@ jobs:
     needs: generer
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: cpp-genere
           path: generated
@@ -81,7 +81,7 @@ jobs:
           Copy-Item "build/CalrecEQ_artefacts/Release/Standalone/CalrecEQ.exe" dist/
           Copy-Item "INSTALLATION.txt" dist/
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: CalrecEQ-Windows
           path: dist/

@@ -1,0 +1,34 @@
+CALREC P1549 - égaliseur 4 bandes, 2 canaux (VST3)
+===================================================
+
+INSTALLATION DANS CUBASE (Windows)
+
+1. Fermez Cubase.
+2. Copiez le dossier "CalrecEQ.vst3" (le dossier entier) dans :
+       C:\Program Files\Common Files\VST3\
+   Windows demandera une autorisation administrateur : acceptez.
+3. Ouvrez Cubase. Le nouveau plugin est détecté au démarrage.
+   S'il n'apparaît pas : Studio > Gestionnaire de plug-ins VST > bouton
+   "Réanalyser tous les plug-ins" (ou relancez Cubase).
+4. Sur une piste audio ou de groupe : Inserts > EQ > "CalrecEQ"
+   (fabricant "Ali").
+
+UTILISATION
+
+- Canal A = gauche, canal B = droite, réglables séparément.
+  Sur une piste mono, seul le canal A est utilisé.
+- La case "Canal B = réglages du canal A" (en haut à droite) fait
+  suivre le canal B sur le canal A, pour une piste stéréo.
+- Les boutons portent les 11 crans de la façade. Sous chaque bouton :
+  la valeur réelle (dB ou Hz) et la position en crans à reporter
+  sur l'appareil. Double-clic sur un bouton : retour au centre.
+
+APPLICATION AUTONOME
+
+"CalrecEQ.exe" permet d'essayer l'égaliseur sans Cubase (entrée micro ou
+ligne de la carte son). Au premier lancement : "Options" > "Audio/MIDI
+settings" pour choisir la carte son.
+
+Si Windows affiche "Windows a protégé votre ordinateur" : cliquez sur
+"Informations complémentaires" puis "Exécuter quand même". Ce message
+apparaît pour tout programme non signé ; il n'indique pas un problème.

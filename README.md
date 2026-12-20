@@ -14,18 +14,27 @@ But : pré-mixer dans Cubase, puis reporter les réglages à la main sur l'appar
 
 ## Comment les courbes sont obtenues
 
-Elles sont **calculées à partir des valeurs des composants** du schéma Gyraf (révision 1, 2002), pas devinées :
-chaque bande est un filtre à variable d'état placé dans un étage de gain à potentiomètre 10K linéaire,
-avec retour par 5K1. Le mode Plateau court-circuite le second intégrateur (plateau du 1er ordre).
-Le traitement interne est suréchantillonné (x4 à 44,1/48 kHz) pour que les aigus restent fidèles jusqu'à 16 kHz :
-écart mesuré avec le calcul théorique inférieur à 0,2 dB.
+**Version 1.1 : recalée sur les mesures de l'appareil d'Ali** (séance du 20/12/2026, 52 mesures au balayage :
+les 6 crans gravés de chaque bande à +5, le Q élevé, les plateaux, -5 et +2,5).
+Chaque cloche est un filtre du 2e ordre « à Q proportionnel » dont la fréquence, la largeur et le gain
+viennent de tables mesurées aux crans gravés ; les plateaux sont du 1er ordre. Écart moyen entre l'appareil
+et le plugin : **0,3 dB** (contre 5,6 dB pour la v1.0, calculée à partir du schéma Gyraf).
 
-![Courbes calculées](docs/courbes_calculees.png)
+![Comparaison mesure / plugin](docs/comparaison_reel_plugin.png)
 
-Hypothèses à vérifier sur l'appareil :
-- la bande LOW atteint ±26 dB d'après les valeurs 1K8, 150n et 680n (médiums ±18,7 dB, HIGH ±16,6 dB) ;
-- entre deux fréquences gravées, la fréquence évolue de façon régulière (sur une échelle logarithmique) ;
-- en mode Plateau, l'interrupteur Q n'a pas d'effet (d'après le câblage des inverseurs).
+Ce que la mesure a appris sur l'appareil réel :
+- les fréquences réelles sont nettement plus basses que les gravures au milieu de la course
+  (graves : 29, 31, 51, 71, 179, 420 Hz ; bas-médium : 171, 179, 203, 238, 821, 663 Hz ;
+  haut-médium : 535, 551, 788, 1068, 1213, 2117 Hz ; aigus : 1,0, 1,1, 1,8, 2,6, 6,6, 16 kHz) ;
+- gains à +5 : graves +10 dB (-16 dB à -5), médiums +13,6 à +14 dB, aigus +16,7 dB ; le bouton
+  de gain est très sensible près du centre (+2,5 donne déjà 50 à 100 % du gain maximal) ;
+- bas-médium au dernier cran et haut-médium aux deux derniers crans : largeur très différente
+  (probablement un potentiomètre double dont les deux pistes ne suivent pas) ; reproduit tel quel ;
+- niveau général : l'appareil mesuré perd environ 29 dB ; le plugin reste à 0 dB à plat.
+
+Entre deux crans gravés, fréquence et largeur évoluent de façon régulière (échelle logarithmique) : supposé.
+Le Q élevé et les réglages intermédiaires de gain suivent les rapports mesurés (supposé identique pour tous les crans).
+Le traitement interne est suréchantillonné (x4 à 44,1/48 kHz). Les données et les scripts sont dans `outils/mesure-2026-12-20/`.
 
 ## Récupérer le plugin compilé
 
@@ -40,7 +49,8 @@ Hypothèses à vérifier sur l'appareil :
 | `dsp/calrec_p1549.dsp` | le traitement audio, en Faust (testable dans l'éditeur en ligne Faust) |
 | `generated/` | C++ produit automatiquement à partir du `.dsp` (ne pas modifier à la main) |
 | `src/` | l'enveloppe plugin : paramètres, suréchantillonnage, interface |
-| `docs/` | capture de l'interface, courbes calculées |
+| `docs/` | capture de l'interface, courbes calculées (v1.0), comparaison mesure / plugin (v1.1) |
+| `outils/mesure-2026-12-20/` | données de la mesure et scripts de recalage (Python) |
 | `.github/workflows/build.yml` | la compilation automatique sur les machines Windows de GitHub |
 
 Chaque modification envoyée sur GitHub relance la compilation (environ 10 minutes).

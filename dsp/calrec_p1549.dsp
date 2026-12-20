@@ -1,105 +1,114 @@
 // =====================================================================
-//  Calrec P1549 (version DIY Gyraf) : simulation de l'égaliseur
-//  Prototype Faust, deux canaux mono indépendants (A = gauche, B = droite)
+//  Calrec P1549 (version DIY Gyraf) : simulation de l'égaliseur d'Ali
+//  Deux canaux mono indépendants (A = gauche, B = droite)
 //
-//  Les courbes sont CALCULÉES à partir des valeurs des composants du
-//  schéma (filtres à variable d'état de chaque bande + étage de gain
-//  à potentiomètre 10K linéaire et retour par 5K1), pas devinées.
-//  Les commandes reprennent les graduations de la façade :
-//    - Gain : 11 points, de -5 (tout à gauche) à +5 (tout à droite), 0 au centre
-//    - Fréq. : 11 points, de 0 (tout à gauche) à 10 (tout à droite) ;
-//              les fréquences gravées sont aux points 0, 2, 4, 6, 8 et 10
-//    - Q : interrupteur « Q élevé » ; Plateau : interrupteur SHELF
-//  Les afficheurs « Hz » et « dB » donnent la valeur réelle calculée.
+//  Version 1.1 : RECALÉE SUR LES MESURES de l'appareil d'Ali (séance du
+//  2026-12-20, 52 mesures, Calrec précédé du C1 en bypass).
+//  La v1.0 calculait les courbes à partir du schéma ; l'appareil réel
+//  s'en écarte beaucoup (fréquences réelles plus basses que les gravures
+//  au milieu de la course, gains max plus faibles, largeurs différentes).
+//  Écart moyen mesure / plugin : 5,6 dB (v1.0) -> 0,3 dB (v1.1).
+//
+//  Chaque cloche est un filtre du 2e ordre « à Q proportionnel » :
+//    accentuation : (u² + A/Q.u + 1) / (u² + u/Q + 1)
+//    atténuation  : (u² + u/Q + 1) / (u² + A/Q.u + 1)
+//  avec, pour chaque bande, des tables mesurées aux 6 crans gravés
+//  (fréquence, largeur, gain à +5) et une loi de gain mesurée
+//  (+2,5 et -5 au 4e cran gravé). Plateaux (SHELF) : 1er ordre.
+//  Entre deux crans gravés : interpolation (logarithmique pour Hz et Q).
+//  Le niveau général est neutre (0 dB à plat) : la perte de ~29 dB
+//  mesurée sur l'appareil n'est pas reproduite.
+//
+//  Commandes (graduations de la façade) :
+//    - Gain : -5 (tout à gauche) à +5 (tout à droite), 0 au centre
+//    - Fréq. : 0 à 10 ; crans gravés aux points 0, 2, 4, 6, 8 et 10
+//    - Q élevé ; Plateau (SHELF, graves et aigus seulement)
+//  Les afficheurs « Hz » et « dB » donnent la valeur réelle mesurée.
 // =====================================================================
 declare name "Calrec P1549";
 declare author "Ali (Slowbass) & Claude";
-declare version "1.0";
+declare version "1.1";
 
 import("stdfaust.lib");
 
-pll(x, y) = x*y/(x+y);   // résistances en parallèle (kΩ)
-G = 20/5.1;              // retour du filtre : 20K / 5K1 dans l'étage de gain
-r = sqrt(68/830);        // grave : rapport des deux condensateurs (68n et 150n+680n)
+// ---------------------------------------------------------------------
+//  Tables mesurées (crans gravés 1 à 6 = positions 0, 2, 4, 6, 8, 10)
+//  F : fréquence centrale réelle (Hz) ; Q : largeur à +5 ; G : gain à +5 (dB)
+// ---------------------------------------------------------------------
+// Graves
+tabF(0) = (29.15, 30.68, 50.85, 71.1, 178.9, 420.1);
+tabQ(0) = (1.516, 1.521, 1.568, 1.579, 1.563, 1.548);
+tabG(0) = (10.15, 10.14, 10.08, 10.11, 10.15, 10.12);
+// Bas-médium
+tabF(1) = (170.6, 179.1, 203.3, 238.2, 820.6, 662.5);
+tabQ(1) = (1.083, 1.086, 0.909, 0.774, 1.006, 0.2967);
+tabG(1) = (13.6, 13.61, 13.64, 13.62, 13.51, 13.57);
+// Haut-médium
+tabF(2) = (535.3, 551.1, 788, 1068, 1213, 2117);
+tabQ(2) = (1.075, 1.105, 1.04, 1.094, 2.364, 3.382);
+tabG(2) = (13.85, 13.85, 13.83, 13.95, 13.81, 13.52);
+// Aigus
+tabF(3) = (1032, 1093, 1798, 2552, 6631, 1.626e+04);
+tabQ(3) = (1.136, 1.145, 1.136, 1.117, 1.034, 1.164);
+tabG(3) = (16.66, 16.68, 16.77, 16.78, 16.81, 17.79);
+g25(b) = ba.selectn(4, b, 0.9836, 0.6741, 0.52, 0.5425);
+q25(b) = ba.selectn(4, b, 0.466, 0.7766, 0.5718, 0.5338);
+gcut(b) = ba.selectn(4, b, -1.561, -0.981, -1.007, -0.9579);
+qcut(b) = ba.selectn(4, b, 0.7476, 1.011, 0.9541, 0.9706);
+ghq(b) = ba.selectn(4, b, 1.589, 1.129, 1.104, 1.05);
+qhq(b) = ba.selectn(4, b, 2.511, 3.919, 3.26, 3.47);
+tabShG(0) = (17.96, 16.64, 15.02);  // plateau : gain à +5 aux crans 0, 6, 10
+tabShR(0) = (0.6794, 0.7401, 1.072);  // plateau : fréquence de coupure / fréquence de la cloche
+tabShG(3) = (16.06, 16.02, 16.32);  // plateau : gain à +5 aux crans 0, 6, 10
+tabShR(3) = (0.9541, 0.9032, 0.8768);  // plateau : fréquence de coupure / fréquence de la cloche
+tabShG(b) = (0, 0, 0);   // pas de plateau sur les médiums
+tabShR(b) = (1, 1, 1);
 
-// fréquences gravées sur la façade (points 0, 2, 4, 6, 8, 10)
-graduationsHz(0) = (30, 47, 66, 160, 270, 470);           // LOW
-graduationsHz(1) = (160, 210, 320, 630, 1200, 2300);      // LOW MID
-graduationsHz(2) = (530, 640, 1000, 2000, 3600, 7500);    // HIGH MID
-graduationsHz(3) = (1000, 1500, 2800, 5600, 8100, 16000); // HIGH
+// lecture d'une table à 6 valeurs pour une position 0..10 (lin ou log)
+lire(lst, p) = v0*(1-fr) + v1*fr
+with { i = min(int(p/2), 4); fr = min(p/2 - i, 1); v0 = ba.selectn(6, i, lst); v1 = ba.selectn(6, i+1, lst); };
+lireLog(lst, p) = exp(log(v0)*(1-fr) + log(v1)*fr)
+with { i = min(int(p/2), 4); fr = min(p/2 - i, 1); v0 = ba.selectn(6, i, lst); v1 = ba.selectn(6, i+1, lst); };
+// tables à 3 valeurs (plateaux mesurés aux positions 0, 6, 10)
+lire3(lst, p) = select2(p < 6, a1 + (a2-a1)*(p-6)/4, a0 + (a1-a0)*p/6)
+with { a0 = ba.selectn(3, 0, lst); a1 = ba.selectn(3, 1, lst); a2 = ba.selectn(3, 2, lst); };
 
-// position 0..10 -> fréquence (interpolation logarithmique entre les points gravés)
-freqDePosition(b, p) = exp(l0*(1-fr) + l1*fr)
+freqDePosition(b, p) = lireLog(tabF(b), p);
+
+// loi du bouton de gain (mesurée) : fraction du gain à +5, et facteur de largeur
+fracGain(b, pg) = select2(pg < 0, f, f*gcut(b))
+with { x = abs(pg); f = select2(x < 2.5, g25(b) + (1 - g25(b))*(x - 2.5)/2.5, g25(b)*x/2.5); };
+facQ(b, pg) = select2(pg < 0, q, q*qcut(b))
+with { x = abs(pg); q = select2(x < 2.5, exp(log(q25(b))*(1 - (x - 2.5)/2.5)), q25(b)); };
+
+// gain réel (dB) de la bande, pour l'afficheur et le filtre
+gainCloche(b, pg, pf, hq) = lire(tabG(b), pf) * select2(hq, 1, ghq(b)) * fracGain(b, pg);
+gainPlateau(b, pg, pf) = lire3(tabShG(b), pf) * fracGain(b, pg);
+dBcrete(b, pg, pf, hq, sh) = select2(sh, gainCloche(b, pg, pf, hq), gainPlateau(b, pg, pf));
+
+// cloche « à Q proportionnel » (analogique -> bilinéaire, calée sur f0)
+cloche(b, pg, pf, hq) = fi.tf2s(1, nb, 1, db, 1, w)
 with {
-  i  = min(int(p/2), 4);
-  fr = p/2 - i;
-  lst = graduationsHz(b);
-  l0 = log(ba.selectn(6, i,   lst));
-  l1 = log(ba.selectn(6, i+1, lst));
+  f0 = min(freqDePosition(b, pf), 0.45*ma.SR);
+  w  = 2*ma.PI*f0;
+  Q  = lireLog(tabQ(b), pf) * select2(hq, 1, qhq(b)) * facQ(b, pg);
+  A  = ba.db2linear(gainCloche(b, pg, pf, hq));
+  nb = max(A, 1)/Q;
+  db = max(1/A, 1)/Q;
 };
 
-// valeurs de composants de chaque bande -> (a, bk, Rin)
-//   a  = gain d'entrée du sommateur (20K / Rin)
-//   bk = amortissement (réseau sur l'entrée + du sommateur)
-composants(b, hq, sh) = a, bv*kv, rin
+// plateau du 1er ordre : aigus (A.u + 1)/(u + 1), graves (u + A)/(u + 1)
+plateau(b, pg, pf) = select2(b == 3, fi.tf1s(1, A, 1, w), fi.tf1s(A, 1, 1, w))
 with {
-  // médiums : 43K // 24K (normal) ou 43K seul (Q élevé) ; 5K1 (// 3K9 en Q élevé)
-  // grave/aigu : 47K // 22K (normal) ou 47K (Q élevé, en cloche seulement)
-  hq2 = hq * (1 - sh);
-  rinMed = select2(hq, pll(43, 24), 43);
-  rgMed  = select2(hq, 5.1, pll(5.1, 3.9));
-  rinExt = select2(hq2, pll(47, 22), 47);
-  rgHigh = select2(hq2, 7.5, pll(7.5, 3.9));
-  rgLow  = select2(hq2, 1.8, pll(1.8, 1.0));
-  rin = ba.selectn(4, b, rinExt, rinMed, rinMed, rinExt);
-  rg  = ba.selectn(4, b, rgLow, rgMed, rgMed, rgHigh);
-  a  = 20/rin;
-  bv = 1 + 20/pll(rin, 20);
-  kv = rg/(20 + rg);
+  fc = min(freqDePosition(b, pf) * lire3(tabShR(b), pf), 0.45*ma.SR);
+  w  = 2*ma.PI*fc;
+  A  = ba.db2linear(gainPlateau(b, pg, pf));
 };
 
-// Une bande complète (étage de gain + filtre), en biquad calculé
 //   b : 0 = LOW, 1 = LOW MID, 2 = HIGH MID, 3 = HIGH
-bande(b, posGain, posFreq, hq, sh) = fi.tf2(B0/A0, B1/A0, B2/A0, A1/A0, A2/A0)
-with {
-  f0 = min(freqDePosition(b, posFreq), 0.45*ma.SR);
-  K  = 1/tan(ma.PI*f0/ma.SR);   // transformation bilinéaire, calée sur f0
-  cp = composants(b, hq, sh);
-  a  = cp : _,!,!;
-  bk = cp : !,_,!;
-  rin = cp : !,!,_;
-  // filtre N(s)/D(s), en puissances de (s/w0) : (terme 0, terme 1, terme 2)
-  //  cloche médiums/aigu : a.u / (u² + bk.u + 1)
-  //  cloche grave        : (a/r).u / (u² + (bk/r).u + 1)
-  //  plateau aigu        : a.u / (u + bk)       (1er ordre)
-  //  plateau grave       : a / (r.u + bk)       (1er ordre)
-  isLow  = (b == 0);
-  isHigh = (b == 3);
-  shL = sh*isLow;  shH = sh*isHigh;
-  n0 = select2(shL, 0, a);
-  n1 = select2(shL, select2(isLow, a, a/r), 0);
-  n2 = 0;
-  d0 = select2(shL + shH > 0, 1, bk);
-  d1 = select2(shL, select2(shH, select2(isLow, bk, bk/r), 1), r);
-  d2 = select2(shL + shH > 0, 1, 0);
-  // étage de gain : potentiomètre 10K linéaire, curseur chargé par Rin
-  k  = (5 - posGain)/10;            // +5 = curseur côté entrée = accentuation
-  L  = k*(1 - k)*10/rin;
-  p0 = (1+L)*d0 + G*(1-k)*n0;  p1 = (1+L)*d1 + G*(1-k)*n1;  p2 = (1+L)*d2 + G*(1-k)*n2;
-  q0 = (1+L)*d0 + G*k*n0;      q1 = (1+L)*d1 + G*k*n1;      q2 = (1+L)*d2 + G*k*n2;
-  B0 = p0 + p1*K + p2*K*K;  B1 = 2*p0 - 2*p2*K*K;  B2 = p0 - p1*K + p2*K*K;
-  A0 = q0 + q1*K + q2*K*K;  A1 = 2*q0 - 2*q2*K*K;  A2 = q0 - q1*K + q2*K*K;
-};
-
-// gain maximal (au centre de la cloche, ou sur le plateau), pour l'afficheur dB
-dBcrete(b, posGain, hq, sh) = 20*log10((1 + L + G*(1-k)*P)/(1 + L + G*k*P))
-with {
-  cp = composants(b, hq, sh);
-  P  = (cp : _,!,!) / (cp : !,_,!);
-  rin = cp : !,!,_;
-  k = (5 - posGain)/10;
-  L = k*(1-k)*10/rin;
-};
+bande(0, pg, pf, hq, sh) = _ <: cloche(0, pg, pf, hq), plateau(0, pg, pf) : select2(sh);
+bande(3, pg, pf, hq, sh) = _ <: cloche(3, pg, pf, hq), plateau(3, pg, pf) : select2(sh);
+bande(b, pg, pf, hq, sh) = cloche(b, pg, pf, hq);
 
 // ---------------------------------------------------------------------
 //  Interface : un panneau par canal, une colonne par bande (ordre de la façade)
@@ -145,7 +154,7 @@ with {
   f(b) = reglage(c, b, 1) : si.smoo;
   q(b) = reglage(c, b, 2);
   s(b) = reglage(c, b, 3);
-  aff(b) = afficheurs(c, b, freqDePosition(b, f(b)), dBcrete(b, g(b), q(b), s(b)));
+  aff(b) = afficheurs(c, b, freqDePosition(b, f(b)), dBcrete(b, g(b), f(b), q(b), s(b)));
   // ordre du schéma : HIGH -> HIGH MID -> LOW MID -> LOW
   eq = bande(3, g(3), f(3), q(3), s(3))
      : bande(2, g(2), f(2), q(2), s(2))
